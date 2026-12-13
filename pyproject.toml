@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bag2fault"
+version = "0.1.0"
+description = "Damage a good ROS 2 bag on purpose, to find out what breaks your SLAM"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Muhammad Imad" }]
+keywords = ["ros2", "rosbag2", "slam", "robustness", "fault-injection"]
+dependencies = ["numpy>=1.24", "rosbags>=0.11.5"]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.7"]
+demo = ["matplotlib>=3.7", "scipy>=1.10"]
+dev = ["pytest>=7", "matplotlib>=3.7", "scipy>=1.10", "evo>=1.28"]
+
+[project.scripts]
+bag2fault = "bag2fault.cli:main"
+bag2fault-score = "bag2fault.cli:main_score"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
