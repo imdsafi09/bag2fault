@@ -1,0 +1,88 @@
+# What can slam_toolbox take? Runs in real time, so it takes about half an hour.
+name: slam_toolbox
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  undamaged:  # several times, to see how much the result changes by itself
+    runs-on: ubuntu-latest
+    container: ros:jazzy
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        run: |
+          apt-get update
+          apt-get install -y python3-venv ros-jazzy-slam-toolbox ros-jazzy-rosbag2-storage-mcap
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -q .
+      - run: /tmp/venv/bin/python -m bag2fault.demo demo/office
+      - name: Run slam_toolbox
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          python3 examples/run_slam_toolbox.py results original=demo/office \
+            original_2=demo/office original_3=demo/office
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-undamaged
+          path: results
+
+  damaged:
+    needs: undamaged
+    runs-on: ubuntu-latest
+    container: ros:jazzy
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        fault: [clock, drop, burst, block, slip, gyro]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        run: |
+          apt-get update
+          apt-get install -y python3-venv ros-jazzy-slam-toolbox ros-jazzy-rosbag2-storage-mcap
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -q .
+      - name: Make the copies
+        run: |
+          /tmp/venv/bin/python -m bag2fault.demo demo/office
+          /tmp/venv/bin/bag2fault demo/office --standard
+      - name: Run slam_toolbox
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          python3 examples/run_slam_toolbox.py results demo/office_faults/${{ matrix.fault }}_*
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.fault }}
+          path: results
+
+  score:
+    needs: damaged
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: results
+          merge-multiple: true
+      - run: pip install -q -e ".[plot]"
+      - run: |
+          python -m bag2fault.demo demo/office
+          bag2fault demo/office --standard > /dev/null
+          bag2fault-score demo/office_faults results --truth demo/office_truth.tum -o limits
+      - uses: actions/upload-artifact@v4
+        with:
+          name: limits
+          path: limits

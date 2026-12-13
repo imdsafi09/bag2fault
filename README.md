@@ -38,6 +38,40 @@ So this small SLAM hardly needs its wheels, because the laser corrects it ten ti
 cover a third of the laser, and it gets lost in the corridors. These numbers are from a simulated
 building with clean scans. Expect a real robot to be harder.
 
+## What slam_toolbox can take
+
+The same 24 copies, run through the real [slam_toolbox](https://github.com/SteveMacenski/slam_toolbox)
+2.8.5 in ROS 2 Jazzy:
+
+![Error of slam_toolbox for five faults](docs/slam_toolbox.png)
+
+| Fault | Result |
+|---|---|
+| nothing | 0.04 m off |
+| laser clock ahead | works up to 100 ms, **no position at all at 200 ms** |
+| scans missing | still works with 90 % lost, or with gaps of 8 s |
+| laser blocked in front | works up to 60 degrees, fails at 120 (1.1 m off) |
+| wheel slip | works up to 50 %, fails at 100 % (2.5 m off) |
+| gyroscope | no effect, because slam_toolbox does not use an IMU |
+
+Two things worth knowing if you use it:
+
+- **A laser clock that is ahead can stop it completely.** Each scan waits for odometry with the same
+  time stamp, and by default only one scan may wait (`scan_queue_size: 1`). The next scan then
+  pushes it out, and none is ever used. With `scan_queue_size: 10`, the 200 ms copy works, at
+  0.19 m off. A clock that is 200 ms *behind* works either way, at 0.21 m.
+- **The front of the laser matters more than the back.** With 120 degrees blocked at the back
+  instead, it is only 0.27 m off. In a corridor, the far end is what shows how far you have driven.
+
+This is one simulated building, with standard settings apart from the robot's base frame and the
+laser's range. The error is that of the live position while driving. Runs near the limit were
+repeated, and gave the same result to within 1 cm. To run it yourself:
+
+```bash
+python3 examples/run_slam_toolbox.py slam_results original=demo/office demo/office_faults/*/
+bag2fault-score demo/office_faults slam_results --truth demo/office_truth.tum
+```
+
 ## Use your own recording and SLAM
 
 **1. See what can be damaged, then make the copies.**
